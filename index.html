@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>演奏料金シミュレーター</title>
+  <style>
+    :root {
+      --primary: #2c3e50;
+      --accent: #e67e22;
+      --accent-light: #f39c12;
+      --bg: #fafafa;
+      --card: #ffffff;
+      --border: #ddd;
+      --text: #333;
+      --text-light: #666;
+      --error: #e74c3c;
+      --success: #27ae60;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: "Helvetica Neue", "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+    }
+    header {
+      background: linear-gradient(135deg, var(--primary), #34495e);
+      color: #fff;
+      text-align: center;
+      padding: 2rem 1rem;
+    }
+    header h1 { font-size: 1.6rem; font-weight: 700; letter-spacing: .05em; }
+    header p { font-size: .9rem; opacity: .8; margin-top: .3rem; }
+    .container { max-width: 720px; margin: 0 auto; padding: 1rem; }
+    .section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.5rem;
+      margin-bottom: 1.2rem;
+    }
+    .section-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--primary);
+      border-left: 4px solid var(--accent);
+      padding-left: .6rem;
+      margin-bottom: 1rem;
+    }
+    label {
+      display: block;
+      font-size: .85rem;
+      font-weight: 600;
+      margin-bottom: .3rem;
+      color: var(--text-light);
+    }
+    select, input[type="text"], input[type="number"] {
+      width: 100%;
+      padding: .6rem .8rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: .95rem;
+      background: #fff;
+      appearance: auto;
+      margin-bottom: .8rem;
+    }
+    select:focus, input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(230,126,34,.15);
+    }
+    .checkbox-group { margin-bottom: .8rem; }
+    .checkbox-group label {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      font-weight: 400;
+      cursor: pointer;
+      font-size: .9rem;
+      color: var(--text);
+    }
+    .checkbox-group input[type="checkbox"] {
+      width: 18px; height: 18px;
+      accent-color: var(--accent);
+    }
+    .members-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: .5rem;
+    }
+    @media (max-width: 480px) { .members-grid { grid-template-columns: 1fr; } }
+    .member-card {
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      padding: .7rem;
+      cursor: pointer;
+      transition: all .2s;
+      user-select: none;
+    }
+    .member-card:hover { border-color: var(--accent-light); }
+    .member-card.selected {
+      border-color: var(--accent);
+      background: rgba(230,126,34,.06);
+    }
+    .member-card.disabled { opacity: .4; cursor: not-allowed; }
+    .member-card .name { font-weight: 700; font-size: .95rem; }
+    .member-card .station { font-size: .8rem; color: var(--text-light); }
+    .member-card .extra { font-size: .75rem; color: var(--accent); font-weight: 600; }
+    .practice-options {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: .5rem;
+    }
+    @media (max-width: 480px) { .practice-options { grid-template-columns: 1fr; } }
+    .practice-card {
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      padding: .7rem;
+      cursor: pointer;
+      transition: all .2s;
+      user-select: none;
+    }
+    .practice-card:hover { border-color: var(--accent-light); }
+    .practice-card.selected {
+      border-color: var(--accent);
+      background: rgba(230,126,34,.06);
+    }
+    .practice-card .venue-name { font-weight: 700; font-size: .9rem; }
+    .practice-card .venue-price { font-size: .8rem; color: var(--text-light); }
+    .practice-card .venue-note { font-size: .75rem; color: var(--accent); }
+    .transport-section { margin-top: .5rem; }
+    .transport-row {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      margin-bottom: .5rem;
+      flex-wrap: wrap;
+    }
+    .transport-row .member-label {
+      font-weight: 600;
+      font-size: .85rem;
+      min-width: 60px;
+    }
+    .transport-row .route {
+      font-size: .8rem;
+      color: var(--text-light);
+      flex: 1;
+      min-width: 120px;
+    }
+    .transport-row input[type="number"] {
+      width: 110px;
+      margin-bottom: 0;
+      flex-shrink: 0;
+    }
+    .taxi-input {
+      margin-top: .5rem;
+      padding: .8rem;
+      background: #fff8f0;
+      border-radius: 6px;
+      border: 1px solid #f0d9c0;
+    }
+    .taxi-input label { color: var(--accent); }
+    .btn-calc {
+      display: block;
+      width: 100%;
+      padding: 1rem;
+      background: linear-gradient(135deg, var(--accent), var(--accent-light));
+      color: #fff;
+      font-size: 1.1rem;
+      font-weight: 700;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: opacity .2s;
+      margin-bottom: 1.2rem;
+    }
+    .btn-calc:hover { opacity: .9; }
+    .btn-calc:disabled { opacity: .5; cursor: not-allowed; }
+    .error-msg {
+      color: var(--error);
+      font-size: .85rem;
+      font-weight: 600;
+      margin-bottom: 1rem;
+      display: none;
+    }
+
+    /* Result */
+    #result { display: none; }
+    #result.show { display: block; }
+
+    .btn-copy {
+      display: inline-flex;
+      align-items: center;
+      gap: .4rem;
+      padding: .6rem 1.2rem;
+      background: var(--primary);
+      color: #fff;
+      font-size: .9rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      margin-bottom: 1rem;
+      transition: opacity .2s;
+    }
+    .btn-copy:hover { opacity: .85; }
+    .btn-copy.copied { background: var(--success); }
+
+    .estimate-box {
+      background: var(--card);
+      border: 2px solid var(--accent);
+      border-radius: 10px;
+      padding: 1.5rem;
+      margin-bottom: 1.2rem;
+      font-size: .88rem;
+      line-height: 1.9;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .estimate-box .est-separator {
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .estimate-box .est-heading {
+      font-weight: 700;
+      color: var(--primary);
+    }
+    .estimate-box .est-note {
+      color: var(--text-light);
+      font-size: .82rem;
+    }
+    .estimate-box .est-highlight {
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .detail-toggle {
+      margin-top: 1rem;
+      margin-bottom: 2rem;
+    }
+    .detail-toggle summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--primary);
+      font-size: .9rem;
+      padding: .5rem 0;
+    }
+    .detail-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .82rem;
+      margin-top: .5rem;
+    }
+    .detail-table th, .detail-table td {
+      padding: .4rem .5rem;
+      text-align: left;
+      border-bottom: 1px solid #eee;
+    }
+    .detail-table th { color: var(--text-light); font-weight: 600; }
+    .detail-table .amount { text-align: right; font-variant-numeric: tabular-nums; }
+    .detail-table .subtotal { font-weight: 700; border-top: 2px solid var(--border); }
+
+    footer {
+      text-align: center;
+      padding: 2rem 1rem;
+      font-size: .75rem;
+      color: var(--text-light);
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>演奏料金シミュレーター</h1>
+  <p>演奏依頼のお見積もりを自動計算します</p>
+</header>
+
+<div class="container">
+
+  <!-- 1. 楽器構成 -->
+  <div class="section">
+    <h2 class="section-title">1. 楽器構成</h2>
+    <label for="ensemble">編成を選択してください</label>
+    <select id="ensemble">
+      <option value="">-- 選択 --</option>
+      <option value="1">ソロ（奏者1名）</option>
+      <option value="2">デュオ（奏者2名）</option>
+      <option value="3">トリオ（奏者3名）</option>
+      <option value="4">カルテット（奏者4名）</option>
+    </select>
+  </div>
+
+  <!-- 2. 会場情報 -->
+  <div class="section">
+    <h2 class="section-title">2. 演奏会場情報</h2>
+    <label for="venueName">演奏会場名</label>
+    <input type="text" id="venueName" placeholder="例：○○ホール">
+    <label for="venueStation">最寄り駅名</label>
+    <input type="text" id="venueStation" placeholder="例：渋谷">
+    <div class="checkbox-group">
+      <label>
+        <input type="checkbox" id="specialDiscount">
+        保育施設・教育機関・医療機関・福祉施設での演奏（特別割引適用）
+      </label>
+    </div>
+    <div class="checkbox-group">
+      <label>
+        <input type="checkbox" id="taxiNeeded">
+        会場が最寄り駅から徒歩10分以上（タクシー利用あり）
+      </label>
+    </div>
+    <div class="taxi-input" id="taxiInputArea" style="display:none;">
+      <label for="taxiFare">タクシー代（片道・1人あたり概算）</label>
+      <input type="number" id="taxiFare" placeholder="例：1500" min="0" step="10" value="1500">
+    </div>
+    <div class="checkbox-group">
+      <label>
+        <input type="checkbox" id="jasracFlag">
+        JASRAC著作権使用料が発生する可能性がある（流行曲・アニメ曲等の演奏）
+      </label>
+    </div>
+  </div>
+
+  <!-- 3. 演奏時間 -->
+  <div class="section">
+    <h2 class="section-title">3. 希望演奏時間</h2>
+    <label for="duration">演奏時間を選択してください</label>
+    <select id="duration">
+      <option value="">-- 選択 --</option>
+      <option value="30">30分</option>
+      <option value="45">45分</option>
+      <option value="60">60分</option>
+      <option value="75">75分</option>
+      <option value="90">90分</option>
+      <option value="120">120分</option>
+    </select>
+  </div>
+
+  <!-- 4. 演者選択 -->
+  <div class="section">
+    <h2 class="section-title">4. 演者選択</h2>
+    <p style="font-size:.85rem;color:var(--text-light);margin-bottom:.8rem;">
+      楽器構成で選んだ人数分のメンバーを選択してください。
+      <span id="memberCount" style="font-weight:700;color:var(--accent);">（先に楽器構成を選択）</span>
+    </p>
+    <div class="members-grid" id="membersGrid"></div>
+  </div>
+
+  <!-- 5. 練習会場 -->
+  <div class="section">
+    <h2 class="section-title">5. 練習会場選択</h2>
+    <div class="practice-options" id="practiceGrid"></div>
+  </div>
+
+  <!-- 交通費入力 -->
+  <div class="section" id="transportSection" style="display:none;">
+    <h2 class="section-title">メンバー交通費（演奏当日）</h2>
+    <p style="font-size:.82rem;color:var(--text-light);margin-bottom:.8rem;">
+      各メンバーの最寄り駅から演奏会場の最寄り駅までの<strong>片道</strong>運賃を入力してください。往復分は自動で計算されます。
+    </p>
+    <div class="transport-section" id="transportRows"></div>
+  </div>
+
+  <!-- 計算ボタン -->
+  <div class="error-msg" id="errorMsg"></div>
+  <button class="btn-calc" id="calcBtn">見積もりを作成する</button>
+
+  <!-- 結果 -->
+  <div id="result">
+    <button class="btn-copy" id="copyBtn">テキストをコピー</button>
+    <div class="estimate-box" id="estimateOutput"></div>
+
+    <details class="detail-toggle">
+      <summary>内訳詳細（内部参照用）</summary>
+      <div id="detailBreakdown"></div>
+    </details>
+  </div>
+
+</div>
+
+<footer>演奏料金シミュレーター</footer>
+
+<script>
+// ===== データ定義 =====
+const MEMBERS = [
+  { id: 'hitomi', name: '瞳', station: '港南台', extra: 0 },
+  { id: 'ri',     name: 'り', station: '上尾駅', extra: 0 },
+  { id: 'yu',     name: '優', station: '大宮',   extra: 400 },
+  { id: 'moe',    name: '萌', station: '藤沢',   extra: 420 },
+  { id: 'mori',   name: '森', station: '川口',   extra: 0 },
+  { id: 'hana',   name: '華', station: '玉川学園', extra: 480 },
+];
+
+const PRACTICE_VENUES = [
+  { id: 'chieko',    name: 'ちえこ家',     pricePerHour: 500,  isDaily: false, note: '' },
+  { id: 'ikebukuro', name: '池袋スタジオ', pricePerHour: 1936, isDaily: false, note: '' },
+  { id: 'hitomi_h',  name: '瞳家',        pricePerHour: 2300, isDaily: true,  note: 'タクシー代含む' },
+  { id: 'hana_h',    name: '華家',        pricePerHour: 2300, isDaily: true,  note: 'タクシー代含む' },
+];
+
+const PRICE_NORMAL = {
+  1: { 30:24200, 45:27500, 60:30800, 75:34100, 90:37400 },
+  2: { 30:48400, 45:55000, 60:61600, 75:68200, 90:74800 },
+  3: { 30:72600, 45:82500, 60:92400, 75:102300, 90:112200 },
+  4: { 30:74800, 45:88000, 60:101200, 75:114400, 90:127600, 120:154000 },
+};
+
+const PRICE_DISCOUNT = {
+  1: { 30:20900, 45:23100, 60:25300, 75:27500, 90:29700 },
+  2: { 30:41800, 45:46200, 60:50600, 75:55000, 90:59400 },
+  3: { 30:62700, 45:69300, 60:75900, 75:82500, 90:89100 },
+  4: { 30:66000, 45:74800, 60:83600, 75:92400, 90:101200, 120:118800 },
+};
+
+const ENSEMBLE_LABELS = { 1:'ソロ', 2:'デュオ', 3:'トリオ', 4:'カルテット' };
+
+const DURATION_LABELS = {
+  30: '30分以内の演奏',
+  45: '45分の演奏',
+  60: '60分の演奏',
+  75: '75分の演奏',
+  90: '1時間半の演奏',
+  120: '2時間の演奏',
+};
+
+// 練習交通費マスターデータ（片道）
+const PRACTICE_TRANSPORT = {
+  hitomi_chieko:    { fare: 1100, extra: 0 },
+  hitomi_ikebukuro: { fare: 946,  extra: 0 },
+  hitomi_hitomi_h:  { fare: 0,    extra: 0 },
+  hitomi_hana_h:    { fare: 750,  extra: 0 },
+  ri_chieko:        { fare: 220,  extra: 0 },
+  ri_ikebukuro:     { fare: 572,  extra: 0 },
+  ri_hitomi_h:      { fare: 1452, extra: 0 },
+  ri_hana_h:        { fare: 1050, extra: 0 },
+  yu_chieko:        { fare: 167,  extra: 400 },
+  yu_ikebukuro:     { fare: 481,  extra: 400 },
+  yu_hitomi_h:      { fare: 1276, extra: 400 },
+  yu_hana_h:        { fare: 950,  extra: 400 },
+  moe_chieko:       { fare: 1518, extra: 420 },
+  moe_ikebukuro:    { fare: 990,  extra: 420 },
+  moe_hitomi_h:     { fare: 429,  extra: 420 },
+  moe_hana_h:       { fare: 500,  extra: 420 },
+  mori_chieko:      { fare: 167,  extra: 0 },
+  mori_ikebukuro:   { fare: 230,  extra: 0 },
+  mori_hitomi_h:    { fare: 1100, extra: 0 },
+  mori_hana_h:      { fare: 650,  extra: 0 },
+  hana_chieko:      { fare: 850,  extra: 480 },
+  hana_ikebukuro:   { fare: 550,  extra: 480 },
+  hana_hitomi_h:    { fare: 750,  extra: 480 },
+  hana_hana_h:      { fare: 0,    extra: 0 },
+};
+
+// ===== 状態 =====
+let selectedMembers = new Set();
+let selectedPractice = null;
+
+// ===== DOM =====
+const $ = id => document.getElementById(id);
+const $ensemble = $('ensemble');
+const $venueName = $('venueName');
+const $venueStation = $('venueStation');
+const $specialDiscount = $('specialDiscount');
+const $taxiNeeded = $('taxiNeeded');
+const $taxiFare = $('taxiFare');
+const $taxiInputArea = $('taxiInputArea');
+const $jasracFlag = $('jasracFlag');
+const $duration = $('duration');
+const $membersGrid = $('membersGrid');
+const $memberCount = $('memberCount');
+const $practiceGrid = $('practiceGrid');
+const $transportSection = $('transportSection');
+const $transportRows = $('transportRows');
+const $errorMsg = $('errorMsg');
+const $calcBtn = $('calcBtn');
+const $result = $('result');
+const $copyBtn = $('copyBtn');
+const $estimateOutput = $('estimateOutput');
+
+// ===== 初期化 =====
+function initMembers() {
+  $membersGrid.innerHTML = MEMBERS.map(m => `
+    <div class="member-card disabled" data-id="${m.id}">
+      <div class="name">${m.name}</div>
+      <div class="station">最寄り駅：${m.station}</div>
+      ${m.extra ? `<div class="extra">＋別途 ${m.extra.toLocaleString()}円</div>` : ''}
+    </div>
+  `).join('');
+  $membersGrid.querySelectorAll('.member-card').forEach(card => {
+    card.addEventListener('click', () => toggleMember(card));
+  });
+}
+
+function initPractice() {
+  $practiceGrid.innerHTML = PRACTICE_VENUES.map(v => `
+    <div class="practice-card" data-id="${v.id}">
+      <div class="venue-name">${v.name}</div>
+      <div class="venue-price">${v.isDaily ? `${v.pricePerHour.toLocaleString()}円/日` : `${v.pricePerHour.toLocaleString()}円/h`}</div>
+      ${v.note ? `<div class="venue-note">${v.note}</div>` : ''}
+    </div>
+  `).join('');
+  $practiceGrid.querySelectorAll('.practice-card').forEach(card => {
+    card.addEventListener('click', () => {
+      $practiceGrid.querySelectorAll('.practice-card').forEach(c => c.classList.remove('selected'));
+      card.classList.add('selected');
+      selectedPractice = card.dataset.id;
+    });
+  });
+}
+
+// ===== イベント =====
+$ensemble.addEventListener('change', () => {
+  const count = parseInt($ensemble.value) || 0;
+  selectedMembers.clear();
+  $membersGrid.querySelectorAll('.member-card').forEach(c => {
+    c.classList.remove('selected', 'disabled');
+    if (!count) c.classList.add('disabled');
+  });
+  $memberCount.textContent = count ? `（${count}名を選択）` : '（先に楽器構成を選択）';
+  updateDurationOptions();
+  updateTransport();
+});
+
+function updateDurationOptions() {
+  const count = parseInt($ensemble.value) || 0;
+  $duration.querySelectorAll('option').forEach(opt => {
+    if (opt.value === '120') {
+      opt.disabled = count !== 4;
+      if (count !== 4 && $duration.value === '120') $duration.value = '';
+    }
+  });
+}
+
+function toggleMember(card) {
+  const count = parseInt($ensemble.value) || 0;
+  if (!count) return;
+  const id = card.dataset.id;
+  if (selectedMembers.has(id)) {
+    selectedMembers.delete(id);
+    card.classList.remove('selected');
+  } else {
+    if (selectedMembers.size >= count) return;
+    selectedMembers.add(id);
+    card.classList.add('selected');
+  }
+  $membersGrid.querySelectorAll('.member-card').forEach(c => {
+    if (!selectedMembers.has(c.dataset.id)) {
+      c.classList.toggle('disabled', selectedMembers.size >= count);
+    }
+  });
+  updateTransport();
+}
+
+$taxiNeeded.addEventListener('change', () => {
+  $taxiInputArea.style.display = $taxiNeeded.checked ? 'block' : 'none';
+});
+
+function updateTransport() {
+  if (selectedMembers.size === 0) {
+    $transportSection.style.display = 'none';
+    return;
+  }
+  $transportSection.style.display = 'block';
+  const station = $venueStation.value || '（未入力）';
+  $transportRows.innerHTML = Array.from(selectedMembers).map(id => {
+    const m = MEMBERS.find(x => x.id === id);
+    return `
+      <div class="transport-row">
+        <span class="member-label">${m.name}</span>
+        <span class="route">${m.station} → ${station}（片道）</span>
+        <input type="number" id="transport_${m.id}" placeholder="片道運賃" min="0" step="10">
+      </div>
+    `;
+  }).join('');
+}
+
+$venueStation.addEventListener('input', updateTransport);
+
+// ===== 計算 =====
+$calcBtn.addEventListener('click', calculate);
+
+function showError(msg) {
+  $errorMsg.textContent = msg;
+  $errorMsg.style.display = 'block';
+  $result.classList.remove('show');
+}
+
+function fmt(n) { return n.toLocaleString(); }
+
+function calculate() {
+  $errorMsg.style.display = 'none';
+
+  const ensembleCount = parseInt($ensemble.value);
+  if (!ensembleCount) return showError('楽器構成を選択してください。');
+  if (!$venueName.value.trim()) return showError('演奏会場名を入力してください。');
+  if (!$venueStation.value.trim()) return showError('最寄り駅名を入力してください。');
+  const duration = parseInt($duration.value);
+  if (!duration) return showError('希望演奏時間を選択してください。');
+  if (selectedMembers.size !== ensembleCount) return showError(`演者を${ensembleCount}名選択してください。`);
+  if (!selectedPractice) return showError('練習会場を選択してください。');
+
+  for (const id of selectedMembers) {
+    const el = document.getElementById(`transport_${id}`);
+    if (!el || el.value === '') {
+      const m = MEMBERS.find(x => x.id === id);
+      return showError(`${m.name}さんの片道運賃を入力してください。`);
+    }
+  }
+
+  const isDiscount = $specialDiscount.checked;
+  const isJasrac = $jasracFlag.checked;
+  const priceTable = isDiscount ? PRICE_DISCOUNT : PRICE_NORMAL;
+  const performancePrice = priceTable[ensembleCount]?.[duration];
+  if (performancePrice === undefined) {
+    return showError('選択された構成と演奏時間の組み合わせは対応していません。');
+  }
+
+  // 練習費用
+  const pv = PRACTICE_VENUES.find(v => v.id === selectedPractice);
+  const studioCost = pv.isDaily ? pv.pricePerHour : pv.pricePerHour * 3;
+
+  // 演奏当日交通費
+  const taxiPerPerson = $taxiNeeded.checked ? (parseInt($taxiFare.value) || 0) * 2 : 0;
+  const transportDetails = [];
+  let transportTotal = 0;
+  for (const id of selectedMembers) {
+    const m = MEMBERS.find(x => x.id === id);
+    const oneWay = parseInt(document.getElementById(`transport_${id}`).value) || 0;
+    const roundTrip = oneWay * 2;
+    const extra = m.extra;
+    const taxi = taxiPerPerson;
+    const subtotal = roundTrip + extra + taxi;
+    transportDetails.push({ member: m, oneWay, roundTrip, extra, taxi, subtotal });
+    transportTotal += subtotal;
+  }
+
+  // 練習交通費
+  const practiceTransportDetails = [];
+  let practiceTransportTotal = 0;
+  for (const id of selectedMembers) {
+    const m = MEMBERS.find(x => x.id === id);
+    const key = `${id}_${selectedPractice}`;
+    const data = PRACTICE_TRANSPORT[key];
+    if (data) {
+      const roundTrip = data.fare * 2;
+      const extraRound = data.extra * 2;
+      const subtotal = roundTrip + extraRound;
+      practiceTransportDetails.push({ member: m, fare: data.fare, extra: data.extra, roundTrip, extraRound, subtotal });
+      practiceTransportTotal += subtotal;
+    }
+  }
+
+  // 諸経費合計
+  const miscTotal = studioCost + transportTotal + practiceTransportTotal;
+
+  // 合計
+  const baseTotal = performancePrice + miscTotal;
+  const jasracMin = 0;
+  const jasracMax = 2200;
+  const jasracFee = 1100;
+
+  // ===== 見積書テキスト生成 =====
+  const ensLabel = ENSEMBLE_LABELS[ensembleCount];
+  const sep = '----------------------------';
+  let lines = [];
+
+  // --- お見積り（サマリー） ---
+  lines.push(sep);
+  lines.push('お見積り');
+  lines.push(sep);
+  lines.push(`□①演奏料金：${fmt(performancePrice)}円　※${duration}分の場合`);
+  lines.push(`□②諸経費：約${fmt(miscTotal)}円`);
+  if (isJasrac) {
+    lines.push(`□③JASRAC著作権使用料：0円～2,200円`);
+    lines.push(`□③JASRAC申請手数料：1,100円`);
+  }
+  lines.push(`（□④待機料金：1時間につき1人1,100円）`);
+  if (isJasrac) {
+    const totalMin = baseTotal;
+    const totalMax = baseTotal + jasracMax + jasracFee;
+    lines.push(`合計（③が満額の場合）：${fmt(totalMin)}円～${fmt(totalMax)}円`);
+  } else {
+    lines.push(`合計：${fmt(baseTotal)}円`);
+  }
+  lines.push('');
+
+  // --- ①演奏料金 ---
+  lines.push('');
+  lines.push(sep);
+  lines.push(`①演奏料金（${ensLabel}の場合）`);
+  lines.push(sep);
+
+  const durations = ensembleCount === 4 ? [30, 45, 60, 75, 90, 120] : [30, 45, 60, 75, 90];
+  for (const d of durations) {
+    const price = priceTable[ensembleCount][d];
+    const label = DURATION_LABELS[d];
+    const marker = (d === duration) ? '　★こちらでお見積りしています' : '';
+    lines.push(`□${label}：${fmt(price)}円${marker}`);
+  }
+  lines.push(`※当日演奏開始の１時間前からの待機は含まれます。`);
+  lines.push(`※演奏場所での楽器を持った状態での待機は「演奏料金」、控室に移動しての待機は後述の「待機料金」となります。`);
+  lines.push(`※60分以上連続での演奏をご希望の場合、途中10分ほど二重奏での演奏を取り入れる場合があります。`);
+  lines.push('');
+
+  // --- ②諸経費 ---
+  lines.push('');
+  lines.push(sep);
+  lines.push('②諸経費');
+  lines.push(sep);
+  lines.push(`□約${fmt(miscTotal)}円`);
+  lines.push(`奏者の交通費や、準備にかかる経費です。`);
+  lines.push(`日程や時間がお決まりになり次第、詳細をお知らせいたします。`);
+  lines.push('');
+
+  // --- ③JASRAC（条件付き） ---
+  if (isJasrac) {
+    lines.push('');
+    lines.push(sep);
+    lines.push('③JASRAC著作権使用料、申請手数料');
+    lines.push(sep);
+    lines.push(`演奏曲目は、ご依頼確定後にお送りする「曲目リスト」よりお選びいただけます。`);
+    lines.push(`流行曲やアニメ曲を演奏する場合、JASRACへの申請が必要になります。`);
+    lines.push(`※多くのクラシック曲や古い童謡など著作権が切れている場合は使用料はかかりません。`);
+    lines.push(`※JASRACと包括契約を結んでいる会場の場合は使用料はかかりません。`);
+    lines.push(`※主催者様のほうで直接JASRACにお手続きいただける場合は、著作権使用料、申請手数料をアルコにお支払いいただく必要はございません。`);
+    lines.push(`□著作権使用料：1曲につき275円程度（上限2,200円）`);
+    lines.push(`□申請手数料：1,100円`);
+    lines.push('');
+  }
+
+  // --- ④その他のオプション ---
+  lines.push('');
+  lines.push(sep);
+  lines.push('④その他のオプション');
+  lines.push(sep);
+  lines.push('');
+  lines.push('【楽譜準備料金】');
+  lines.push(`ご依頼確定後にお送りする「曲目リスト」にない流行曲等をご希望の場合、楽譜購入費（1,000～3,000円程度）をご負担いただくことで演奏可能な曲目もございます。詳しくはご相談ください。`);
+  lines.push('');
+  lines.push('【待機料金】');
+  lines.push(`演奏開始の1時間前より早く会場入りが必要な場合や、演奏と演奏の間があり控室待機が発生する場合に適用となります。`);
+  lines.push(`□1時間につき、1人1,100円`);
+  lines.push(`　例：60分の待機：${fmt(ensembleCount * 1100)}円`);
+  lines.push(`※待機時間が30分を超えた時点で1時間分の待機料金が発生致します。`);
+  lines.push('');
+  lines.push('【前日入り料金】←必要な場合のみ記載');
+  lines.push('□〇〇円');
+  lines.push('');
+  lines.push('【編曲料金】←必要な場合のみ記載');
+  lines.push('□〇〇円');
+  lines.push('');
+
+  // --- お支払い・キャンセル ---
+  lines.push('');
+  lines.push(sep);
+  lines.push('お支払い方法、キャンセル料');
+  lines.push(sep);
+  lines.push(`ご依頼確定となる場合、演奏日の10日前までに銀行振込にてお願いすることになります。`);
+  lines.push(`その際、恐れ入りますが振込手数料はご負担ください。`);
+  lines.push('');
+  lines.push(`演奏派遣がキャンセルとなった場合、以下のキャンセル料を頂戴します。`);
+  lines.push(`既にご入金いただいている場合、以下を差し引いた差額を返金致します。`);
+  lines.push(`□演奏日の1ヶ月～８日前：演奏料金の20%`);
+  lines.push(`□演奏日の1週間前～前日：演奏料金の50%`);
+  lines.push(`□当日：ご請求額の100%`);
+  lines.push('');
+
+  // --- 当日ご用意いただきたいもの ---
+  lines.push('');
+  lines.push(sep);
+  lines.push('当日ご用意いただきたいもの');
+  lines.push(sep);
+  lines.push(`□着替えのできる控え室`);
+  lines.push(`□肘掛けのない椅子${ensembleCount}脚`);
+  lines.push(`□演奏に必要な、２ｍ×３ｍほどのスペース`);
+  lines.push(`□司会用のハンドマイク`);
+  lines.push(`以上４点のご用意をお願いしています。`);
+  lines.push(`譜面台は奏者が持参致します。`);
+  lines.push('');
+
+  // --- 当日のスケジュール ---
+  lines.push('');
+  lines.push(sep);
+  lines.push('当日のスケジュール');
+  lines.push(sep);
+  lines.push(`当日のおおまかな流れは以下のようになります。`);
+  lines.push(`１：会場入り（演奏開始の１時間前）`);
+  lines.push(`２：演奏場所にて椅子や譜面台のセッティング、入場導線やタイミングの確認`);
+  lines.push(`３：（音響ありの会場）音響チェック`);
+  lines.push(`４：控室にて準備、着替え`);
+  lines.push(`５：演奏`);
+  lines.push(`※会場入りは朝9:00から、演奏開始は9:45から可能です。`);
+  lines.push(`※リハーサルは別日に完了させてから伺います。`);
+  lines.push('');
+  lines.push('');
+
+  // --- クロージング ---
+  lines.push(`以上、長文にて失礼致しました。`);
+  lines.push(`料金、派遣の内容をご確認頂き、【ご依頼確定のご連絡】をお願いしています。`);
+  lines.push(`（確定のご連絡をいただいた時点で、日程を確保いたします）`);
+  lines.push(`ご検討どうぞ宜しくお願い致します。`);
+  lines.push(`その他にご希望ご質問などございましたら、お気軽にお問い合わせ下さい。`);
+  lines.push('');
+  lines.push(`-・-・-・-・-・-・-・-・-・-・-・-・-・-・-`);
+  lines.push(`演奏派遣アルコ　〇〇〇`);
+  lines.push(`【メール】arco.ensouhaken@gmail.com`);
+  lines.push(`【WEBサイト】https://m-d-arco.jimdofree.com/`);
+  lines.push(`-・-・-・-・-・-・-・-・-・-・-・-・-・-・-`);
+
+  // プレーンテキストを保持（コピー用）
+  const plainText = lines.join('\n');
+  $estimateOutput.dataset.plainText = plainText;
+
+  // HTML表示用（セパレータとヘッダーを装飾）
+  const htmlContent = lines.map(line => {
+    if (line === sep) {
+      return `<span class="est-separator">${escHtml(line)}</span>`;
+    }
+    if (line.startsWith('①') || line.startsWith('②') || line.startsWith('③') || line.startsWith('④')
+        || line === 'お見積り'
+        || line === 'お支払い方法、キャンセル料'
+        || line === '当日ご用意いただきたいもの'
+        || line === '当日のスケジュール') {
+      return `<span class="est-heading">${escHtml(line)}</span>`;
+    }
+    if (line.includes('★')) {
+      return `<span class="est-highlight">${escHtml(line)}</span>`;
+    }
+    if (line.startsWith('※')) {
+      return `<span class="est-note">${escHtml(line)}</span>`;
+    }
+    if (line.startsWith('合計')) {
+      return `<strong>${escHtml(line)}</strong>`;
+    }
+    return escHtml(line);
+  }).join('\n');
+
+  $estimateOutput.innerHTML = htmlContent;
+
+  // ===== 内訳詳細 =====
+  let detail = '';
+
+  // 演奏料金
+  const priceLabel = isDiscount ? '特別割引料金' : '通常料金';
+  detail += `<h4 style="margin:1rem 0 .5rem;color:var(--primary)">演奏料金</h4>`;
+  detail += `<table class="detail-table">
+    <tr><th>項目</th><th class="amount">金額</th></tr>
+    <tr><td>${ensLabel}（${ensembleCount}名）× ${duration}分【${priceLabel}】</td><td class="amount">${fmt(performancePrice)}円</td></tr>
+  </table>`;
+
+  // スタジオ
+  const studioDesc = pv.isDaily
+    ? `${pv.name}（${fmt(pv.pricePerHour)}円/日）`
+    : `${pv.name}（${fmt(pv.pricePerHour)}円/h × 3時間）`;
+  detail += `<h4 style="margin:1rem 0 .5rem;color:var(--primary)">スタジオ練習費用</h4>`;
+  detail += `<table class="detail-table">
+    <tr><th>項目</th><th class="amount">金額</th></tr>
+    <tr><td>${studioDesc}</td><td class="amount">${fmt(studioCost)}円</td></tr>
+  </table>`;
+
+  // 演奏当日交通費
+  detail += `<h4 style="margin:1rem 0 .5rem;color:var(--primary)">メンバー交通費（演奏当日）</h4>`;
+  detail += `<table class="detail-table"><tr><th>メンバー</th><th>内訳</th><th class="amount">金額</th></tr>`;
+  for (const d of transportDetails) {
+    let desc = `${d.member.station} → ${$venueStation.value}（片道${fmt(d.oneWay)}円 ×2 = ${fmt(d.roundTrip)}円）`;
+    if (d.extra) desc += `<br>＋別途加算 ${fmt(d.extra)}円`;
+    if (d.taxi) desc += `<br>＋タクシー代（往復）${fmt(d.taxi)}円`;
+    detail += `<tr><td>${d.member.name}</td><td style="font-size:.8rem">${desc}</td><td class="amount">${fmt(d.subtotal)}円</td></tr>`;
+  }
+  detail += `<tr class="subtotal"><td colspan="2">小計</td><td class="amount">${fmt(transportTotal)}円</td></tr></table>`;
+
+  // 練習交通費
+  detail += `<h4 style="margin:1rem 0 .5rem;color:var(--primary)">メンバー練習交通費</h4>`;
+  detail += `<table class="detail-table"><tr><th>メンバー</th><th>内訳</th><th class="amount">金額</th></tr>`;
+  for (const d of practiceTransportDetails) {
+    let desc = `${d.member.station} → ${pv.name}（片道${fmt(d.fare)}円 ×2 = ${fmt(d.roundTrip)}円）`;
+    if (d.extra) desc += `<br>＋別途費用（片道${fmt(d.extra)}円 ×2 = ${fmt(d.extraRound)}円）`;
+    detail += `<tr><td>${d.member.name}</td><td style="font-size:.8rem">${desc}</td><td class="amount">${fmt(d.subtotal)}円</td></tr>`;
+  }
+  detail += `<tr class="subtotal"><td colspan="2">小計</td><td class="amount">${fmt(practiceTransportTotal)}円</td></tr></table>`;
+
+  // 諸経費合計
+  detail += `<h4 style="margin:1rem 0 .5rem;color:var(--primary)">諸経費合計</h4>`;
+  detail += `<table class="detail-table">
+    <tr><td>スタジオ練習費用</td><td class="amount">${fmt(studioCost)}円</td></tr>
+    <tr><td>演奏当日交通費</td><td class="amount">${fmt(transportTotal)}円</td></tr>
+    <tr><td>練習交通費</td><td class="amount">${fmt(practiceTransportTotal)}円</td></tr>
+    <tr class="subtotal"><td>②諸経費 合計</td><td class="amount">${fmt(miscTotal)}円</td></tr>
+  </table>`;
+
+  $('detailBreakdown').innerHTML = detail;
+
+  $result.classList.add('show');
+  $result.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function escHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ===== コピー =====
+$copyBtn.addEventListener('click', () => {
+  const text = $estimateOutput.dataset.plainText;
+  navigator.clipboard.writeText(text).then(() => {
+    $copyBtn.textContent = 'コピーしました！';
+    $copyBtn.classList.add('copied');
+    setTimeout(() => {
+      $copyBtn.textContent = 'テキストをコピー';
+      $copyBtn.classList.remove('copied');
+    }, 2000);
+  });
+});
+
+// ===== 起動 =====
+initMembers();
+initPractice();
+</script>
+
+</body>
+</html>
